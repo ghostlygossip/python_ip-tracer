@@ -1,0 +1,56 @@
+import socket
+import requests
+import threading
+import tkinter as tk
+from tkinter import scrolledtext
+import psutil
+
+# Function to get IP info
+def get_ip_info(ip):
+    try:
+        # Get hostname
+        try:
+            hostname = socket.gethostbyaddr(ip)[0]
+        except socket.herror:
+            hostname = "Hostname not found"
+
+        # Geolocation via ip-api
+        response = requests.get(f"http://ip-api.com/json/{ip}")
+        data = response.json()
+        if data['status'] == 'success':
+            country = data.get('country', 'N/A')
+            region = data.get('regionName', 'N/A')
+            city = data.get('city', 'N/A')
+            isp = data.get('isp', 'N/A')
+        else:
+            country = region = city = isp = "N/A"
+
+        return f"IP: {ip}\nHostname: {hostname}\nCountry: {country}\nRegion: {region}\nCity: {city}\nISP: {isp}\n{'='*40}\n"
+    except Exception as e:
+        return f"Error fetching data for {ip}: {e}\n{'='*40}\n"
+
+# Function to detect active connections
+def scan_connections():
+    text_area.delete(1.0, tk.END)
+    for conn in psutil.net_connections(kind='inet'):
+        if conn.raddr:
+            ip = conn.raddr.ip
+            info = get_ip_info(ip)
+            text_area.insert(tk.END, info)
+
+# Threaded scan to keep GUI responsive
+def start_scan():
+    threading.Thread(target=scan_connections).start()
+
+# GUI
+root = tk.Tk()
+root.title("IP Tracker")
+root.geometry("600x500")
+
+start_button = tk.Button(root, text="Start Scan", command=start_scan)
+start_button.pack(pady=10)
+
+text_area = scrolledtext.ScrolledText(root, width=70, height=25)
+text_area.pack(pady=10)
+
+root.mainloop()
